@@ -1,41 +1,42 @@
 # Release status
 
-Status recorded **2026-10-11**: the simplified implementation is in the local
-checkout and has not been deployed. The hosted URL is `https://qrkeyboard.com`;
-its reachability/version could not be verified during this documentation review.
+Status recorded **2026-10-21**: protocol 3 is deployed at `https://qrkeyboard.com`
+(Worker version `3a13b674-a7cb-4772-b454-6e7657f928ba`, SDK snapshot
+`/sdk/v1-5cd229ce2865362b.js`, listed in `/sdk/manifest.json`; `/v1.js` serves the
+same file). Live checks on 2026-10-21 against the hosted origin: the real-Chrome
+suite passed 15 of 15 and the API suite 46 of 46, and neoteletext's screen paired
+through the hosted relay. The checks on a real phone (`DEPLOY.md` step 5) have not
+been done yet, so the pending-release notes elsewhere stay until they are.
 
 | Behaviour | Checkout | Hosted deployment status |
 |---|---|---|
-| Live `key` events with `caps: ['keyboard']` | Implemented | Existing integration API; current availability not reverified |
-| Optional PIN pairing | Implemented | Present in the previous implementation |
+| Live `key` events with `caps: ['keyboard']` | Implemented | Deployed 2026-10-21 |
+| Optional PIN pairing | Implemented | Deployed 2026-10-21 |
 | Keyboard-only default; Start typing opens a visible editor | Implemented | Updated flow pending deployment |
-| Compose-and-send `text` mode | Implemented | Pending deployment |
-| Named `action` buttons | Implemented | Pending deployment |
-| Application delivery acknowledgements | Implemented | Pending deployment |
-| Finish, old-link invalidation, and fresh visitor sessions | Implemented | Pending deployment |
-| Protocol 2: per-connection salts, counter nonces, replay rejection | Implemented | Pending deployment |
-| PIN attempts counted when pairing starts | Implemented | Pending deployment |
-| Dropped phone keeps its place for `rejoinSeconds` (default 5 minutes, 0 to free it at once); Disconnect releases it | Implemented | Pending deployment |
-| Phone asks older screens to update | Implemented | Pending deployment |
-| Versioned SDK files with SRI (`/sdk/manifest.json`) | Implemented | Pending deployment |
-| Message-length budget shown while typing | Implemented | Pending deployment |
-| Server QR and provisioning QR only for PIN instances | Implemented | Pending deployment |
-| Protocol 3 controls: `layout`, remote / teletext / gamepad presets, key down/up | Implemented | Pending deployment |
-| Hosted examples and billboard demos under `/examples/` | Implemented | Pending deployment |
-| Configuration hash in the QR and PIN transcript; phone accepts protocol 3 only | Implemented | Pending deployment |
-| Closing or reloading the screen page tells the phone to scan again | Implemented | Pending deployment |
-| Named `layouts` that follow the screen's `context` | Implemented | Pending deployment |
+| Compose-and-send `text` mode | Implemented | Deployed 2026-10-21 |
+| Named `action` buttons | Implemented | Deployed 2026-10-21 |
+| Application delivery acknowledgements | Implemented | Deployed 2026-10-21 |
+| Finish, old-link invalidation, and fresh visitor sessions | Implemented | Deployed 2026-10-21 |
+| Protocol 2: per-connection salts, counter nonces, replay rejection | Implemented | Deployed 2026-10-21 |
+| PIN attempts counted when pairing starts | Implemented | Deployed 2026-10-21 |
+| Dropped phone keeps its place for `rejoinSeconds` (default 5 minutes, 0 to free it at once); Disconnect releases it | Implemented | Deployed 2026-10-21 |
+| Phone asks older screens to update | Implemented | Deployed 2026-10-21 |
+| Versioned SDK files with SRI (`/sdk/manifest.json`) | Implemented | Deployed 2026-10-21 |
+| Message-length budget shown while typing | Implemented | Deployed 2026-10-21 |
+| Server QR and provisioning QR only for PIN instances | Implemented | Deployed 2026-10-21 |
+| Protocol 3 controls: `layout`, remote / teletext / gamepad presets, key down/up | Implemented | Deployed 2026-10-21 |
+| Hosted examples and billboard demos under `/examples/` | Implemented | Deployed 2026-10-21 |
+| Configuration hash in the QR and PIN transcript; phone accepts protocol 3 only | Implemented | Deployed 2026-10-21 |
+| Closing or reloading the screen page tells the phone to scan again | Implemented | Deployed 2026-10-21 |
+| Named `layouts` that follow the screen's `context` | Implemented | Deployed 2026-10-21 |
 
 The [starter](examples/index.html) explicitly requests the keyboard and handles
-live `key` events, so it uses the earlier API. With an earlier deployment, the
-phone may say **Connect** and require tapping **keyboard**. The new flow says
-**Start typing**. The starter's `finish` listener takes effect after the new
-service is deployed; it does not provide cleanup on the old service.
+live `key` events. The phone's flow now says **Start typing**, and the starter's
+`finish` listener takes effect.
 
-Message and presentation examples describe the new release. Deploy the Worker,
-SDK, and phone assets together before presenting those examples as ready on the
-hosted service. This release (protocol 3) is not compatible with the deployed
-protocol: once it ships, phones ask screens on an older SDK to update. Screens
+Message and presentation examples describe this release. Protocol 3 is not
+compatible with the protocol deployed before it: phones ask screens on an older
+SDK to update. Screens
 loading `/v1.js` pick up the new SDK on reload; pages that pin a versioned file
 must move to a protocol 3 one. Hosting your own receiving page does not update the service.
 
