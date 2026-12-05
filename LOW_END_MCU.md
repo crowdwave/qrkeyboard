@@ -45,7 +45,10 @@ implement endpoint pairing or end-to-end encryption.
 
 ## Minimal device lifecycle
 
-1. Create an instance through `POST /i` or `/provision`, declaring `protocol` 3.
+1. Create an instance through `POST /i` or `/provision`, declaring `protocol` 4
+   (or 3, which the phone still accepts). PIN mode at protocol 4 also needs
+   ML-KEM-768 encapsulation (FIPS 203) on the device; protocol 3 PIN pairing has
+   none and can be decrypted later by whoever records it and breaks P-256.
 2. Establish endpoint encryption and display the resulting usable QR with
    **Scan with your phone camera to type here**.
 3. Connect as device using the owner token and participate in pairing.

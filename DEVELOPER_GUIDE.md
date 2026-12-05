@@ -57,7 +57,7 @@ before then.
 | `submitLabel` | `Send` | Text on the submit button; also describes Enter's action; cut to 40 characters |
 | `caps` | `['keyboard']`, or `['keyboard', 'buttons']` with `actions` | Hosted inputs: `keyboard`, `buttons`. Ignored with `layout`/`layouts`, which set it from their blocks |
 | `actions` | none | 1 to 16 named actions: `{ id, label }` (each 1–60 characters, ids unique) or plain strings, whose id is their position (`'0'`, `'1'`, …) |
-| `pin` | none | `true` generates a 4-digit PIN shown under the QR; a string sets your own (the phone accepts up to 64 characters) |
+| `pin` | none | `true` generates a 4-digit PIN shown under the QR; a string sets your own (the phone accepts up to 64 characters). PIN pairing needs ML-KEM in the Web Crypto of both browsers (see [Pairing and privacy](#pairing-and-privacy)); without it on the screen, `ready` rejects and no session is made |
 | `rejoinSeconds` | `300` | How long a phone that drops (locked, switched apps, lost signal) keeps the screen before another phone may join; 0 to 3600. `0` frees the screen the moment the phone drops. |
 | `region` | automatic | Optional relay placement hint: `wnam`, `enam`, `sam`, `weur`, `eeur`, `apac`, `oc`, `afr`, `me`; any other value is rejected |
 | `cellSize`, `margin` | `4`, `4` | QR rendering options |
@@ -278,6 +278,17 @@ holds only hashed owner/phone credentials, public configuration, and session
 metadata. Displaying a PIN beside a public QR aids pairing, but does not restrict
 access against people who can read both.
 
+From protocol 4, PIN pairing is post-quantum: the phone also sends an ML-KEM-768
+(FIPS 203) key, the screen encapsulates a secret to it, and the session keys
+depend on both SPAKE2 and that secret. Someone who records a pairing and can
+later break P-256 (with a quantum computer) learns neither the keys nor the PIN.
+ML-KEM comes only from the browser's own Web Crypto. On 6 December 2026 that
+means Chrome, Edge and other Chromium browsers from version 155, on desktop and
+Android; Safari (so every iPhone browser), Firefox and Samsung Internet do not
+offer it yet. A phone without it is told that the screen's PIN pairing needs a
+newer browser; a screen without it cannot create a PIN session. No-PIN pairing
+is symmetric only, already safe against that attacker, and works everywhere.
+
 The phone reads the screen's name and controls from the relay, so the QR also
 carries a hash of the configuration (`h` in the fragment). The phone refuses a
 configuration that does not match, and in PIN mode the hash is part of the
@@ -293,8 +304,8 @@ to anyone with the code, so put nothing private in names or labels.
 `pinRequired`, `protocol`, `layout` or `layouts` with `context`, `rejoinSeconds`, optional `region`) returns `code`, `joinUrl`,
 `ownerToken`, `qrUrl`, and the device-role `relay` URL. Any other top-level
 field is refused with 400 (fields inside layouts, keys and actions are not
-checked beyond the layout rules). Set `protocol: 3`; the hosted phone refuses
-screens that declare anything else. Configuration bodies are limited to 16 KiB
+checked beyond the layout rules). Set `protocol: 4`; the hosted phone also
+accepts 3, and refuses screens that declare anything else. Configuration bodies are limited to 16 KiB
 (413 above that). Creation is limited to 20 requests per client per minute
 (IPv6 clients are counted per /64). Store the owner token privately. The raw API does not generate an endpoint
 key. To use the hosted phone page, implement key generation/QR assembly or PIN
@@ -339,7 +350,7 @@ most 30 upgrades per 10 seconds (429). Close codes:
 | `4004` | No such instance |
 | `4005` | The screen is in use by another phone, or this phone reconnected elsewhere |
 | `4008` | Not authenticated within 10 seconds, or a rate limit was exceeded |
-| `4009` | Frame larger than 1024 bytes |
+| `4009` | Frame larger than 1024 bytes (an `e4` or `e5` frame larger than its fixed size) |
 | `4010` | Session finished (`/end` or Finish) |
 | `4011` | The screen left (`leave` from the device) |
 
@@ -350,7 +361,8 @@ may return. After authentication, the only text messages accepted are `k`
 the session; from the device it ends the session and closes every socket with
 `4011`. Clients ignore text they cannot parse and message types they do not
 know. Input is binary. Limits are 120 frames/sec and 32 KiB/sec per
-socket, 16 MiB per session per hour, 1024 bytes/frame, and 60 connections per
+socket, 16 MiB per session per hour, 1024 bytes/frame (1185 for `e4`, 1089 for
+`e5`), and 60 connections per
 client per minute.
 
 ### End
@@ -362,7 +374,7 @@ new instance rather than reusing an ended code.
 
 ### Provision a device over one socket
 
-`/provision?protocol=3` (a WebSocket upgrade) allocates an instance and pushes a
+`/provision?protocol=4` (a WebSocket upgrade) allocates an instance and pushes a
 JSON `provision` message containing `code`, `joinUrl` and `ownerToken`, followed
 by `ready`; the socket is already authenticated as the device. Only `caps`
 (comma-separated, default `keyboard`), `pin=1` and `protocol` can be set: name,
@@ -378,7 +390,7 @@ ready-made phone keyboard for an arbitrary MCU. See [embedded guidance](LOW_END_
 
 Audited against the relay and SDK source on 2026-10-11.
 
-Protocol 3 frames, each a binary WebSocket message:
+Protocol 4 frames, each a binary WebSocket message:
 
 - `e3 | 16-byte salt`: sent by both endpoints when the peer is reported up.
 - `e0 | 65-byte SPAKE2 share` and `e2 | 32-byte confirmation`: PIN mode only.
@@ -390,6 +402,16 @@ Protocol 3 frames, each a binary WebSocket message:
   bytes, big-endian). Ke and Kc are HKDF-SHA-256 over SHA-256(transcript), empty
   salt, info `qrkb/ke` and `qrkb/kc`; the device confirms with HMAC(Kc, "CA"),
   the phone with HMAC(Kc, "CB"). The screen, not the relay, limits PIN attempts.
+  That is protocol 3's schedule. Protocol 4 labels the transcript
+  `qrkb/spake2/v4` and adds ML-KEM-768 below.
+- `e4 | 1184-byte ML-KEM-768 encapsulation key` (phone, after its share) and
+  `e5 | 1088-byte ML-KEM-768 ciphertext` (screen, before its confirmation):
+  protocol 4 PIN mode only. The screen sends its confirmation only once it has
+  the phone's share and key. With ss the ML-KEM shared secret and
+  H = SHA-256(len‖`qrkb/ml-kem-768/v4` ‖ len‖ek ‖ len‖ct) (same length
+  prefixes), IKM = SHA-256(transcript) ‖ ss; Ke and Kc are HKDF-SHA-256 over IKM,
+  empty salt, info `qrkb/ke/v4` ‖ H and `qrkb/kc/v4` ‖ H; the device confirms with
+  HMAC(Kc, "CA" ‖ H), the phone with HMAC(Kc, "CB" ‖ H).
 - `e1 | 12-byte nonce | AES-GCM ciphertext + 16-byte tag`: everything else. The
   nonce is four zero bytes then a 64-bit big-endian counter starting at 0 for
   each key; receivers drop any counter not greater than the last accepted one.
@@ -424,7 +446,8 @@ any other shape. Message types:
 The phone allows 12 seconds for pairing to complete after the screen is up.
 
 The configuration hash is SHA-256 over the configuration as JSON with object
-keys sorted at every level and no whitespace, truncated to 16 bytes, carried in
+keys sorted at every level and no whitespace (all 32 bytes from protocol 4; the
+first 16 at protocol 3), carried in
 the QR fragment as `h=<base64url>` after `c=` (and `k=` without a PIN). Hash the
 configuration exactly as the phone will receive it from `/j/<code>`: every
 field explicit (`caps`, `mode`, `name`, `submitLabel`, and `actions`,
@@ -432,9 +455,11 @@ field explicit (`caps`, `mode`, `name`, `submitLabel`, and `actions`,
 
 Protocol 3 adds `layout`, `layouts` and `context`, the `down`/`up` and `context`
 messages, and the configuration hash.
-It is the only protocol the phone accepts: an older screen has no hash, so
-accepting one would let the relay pass off any screen as old to skip the
-check.
+Protocol 4 adds ML-KEM-768 to PIN pairing and lengthens the configuration hash
+to 32 bytes. The phone accepts 3 and 4: `protocol` is inside the hash and the
+PIN transcript, so the relay cannot pass a protocol 4 screen off as 3. It
+accepts nothing older, because an older screen has no hash, and accepting one
+would let the relay pass off any screen as old to skip the check.
 
 Protocol 2 replaced the earlier binary `KEY`/`BUTTON`/`MOVE`/`SCROLL`/`SETTLE`
 payloads; the SDK no longer decodes them. Pointer/scroll interfaces are not

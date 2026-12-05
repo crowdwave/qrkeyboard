@@ -29,6 +29,7 @@ been done yet, so the pending-release notes elsewhere stay until they are.
 | Configuration hash in the QR and PIN transcript; phone accepts protocol 3 only | Implemented | Deployed 2026-10-21 |
 | Closing or reloading the screen page tells the phone to scan again | Implemented | Deployed 2026-10-21 |
 | Named `layouts` that follow the screen's `context` | Implemented | Deployed 2026-10-21 |
+| Protocol 4: post-quantum PIN pairing (SPAKE2 with ML-KEM-768 from the browser's Web Crypto), 256-bit configuration hash; phone accepts protocols 3 and 4 | Implemented on branch `protocol-4` | Not deployed |
 
 The [starter](examples/index.html) explicitly requests the keyboard and handles
 live `key` events. The phone's flow now says **Start typing**, and the starter's
