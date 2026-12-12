@@ -134,7 +134,7 @@ sequenceDiagram
 - **Optional PIN.** `pin: true` shows a PIN beside the QR; pairing uses SPAKE2,
   so each attempt tests a single guess (nothing can be guessed offline from a
   recording), and five failures in a row lock the screen until it restarts.
-  Protocol 4 (not yet deployed) also mixes in an ML-KEM-768 secret, so a
+  Protocol 4 also mixes in an ML-KEM-768 secret, so a
   recording stays safe even against a future quantum computer; it needs a
   browser whose Web Crypto offers ML-KEM (Chromium 155 or later, today).
 - **One visitor at a time.** A second phone is turned away. `finish()` (or the
